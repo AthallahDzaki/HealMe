@@ -39,3 +39,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+temp_docx_text.txt
+README.md
+
+*.docx
+*.zip
+/temp_docx
+*.md
