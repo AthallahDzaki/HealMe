@@ -18,86 +18,19 @@ import MetricCard from '../components/MetricCard';
 import QuickActionButton from '../components/QuickActionButton';
 import SectionHeader from '../components/SectionHeader';
 
-const quickActions = [
-  { id: 'qa-1', title: 'Demam', emoji: 'D' },
-  { id: 'qa-2', title: 'Batuk', emoji: 'B' },
-  { id: 'qa-3', title: 'Diare', emoji: 'R' },
-  { id: 'qa-4', title: 'Sakit Kepala', emoji: 'K' },
-];
-
-const diseaseSections = [
-  {
-    id: 'respirasi',
-    title: 'Respirasi',
-    data: [
-      {
-        id: 'd1',
-        name: 'Flu',
-        symptoms: 'Demam ringan, hidung tersumbat, nyeri tenggorokan',
-        care: 'Istirahat, minum air hangat, konsumsi makanan bergizi',
-        warning: 'Ke dokter jika demam lebih dari 3 hari atau sesak napas',
-        urgent: false,
-      },
-      {
-        id: 'd2',
-        name: 'Batuk Pilek',
-        symptoms: 'Batuk, pilek, tenggorokan gatal',
-        care: 'Perbanyak cairan, gunakan humidifier, hindari asap rokok',
-        warning: 'Ke dokter jika batuk berdahak darah atau lebih dari 2 minggu',
-        urgent: true,
-      },
-    ],
-  },
-  {
-    id: 'pencernaan',
-    title: 'Pencernaan',
-    data: [
-      {
-        id: 'd3',
-        name: 'Diare Ringan',
-        symptoms: 'BAB cair lebih sering, perut mulas',
-        care: 'Oralit, makanan lunak, hindari makanan pedas dan berlemak',
-        warning: 'Ke dokter jika ada darah pada feses atau dehidrasi berat',
-        urgent: true,
-      },
-      {
-        id: 'd4',
-        name: 'Maag',
-        symptoms: 'Perih ulu hati, mual, kembung',
-        care: 'Makan porsi kecil tapi sering, hindari kopi dan makanan asam',
-        warning: 'Ke dokter jika nyeri dada berat atau muntah berulang',
-        urgent: false,
-      },
-    ],
-  },
-  {
-    id: 'umum',
-    title: 'Keluhan Umum',
-    data: [
-      {
-        id: 'd5',
-        name: 'Sakit Kepala Tegang',
-        symptoms: 'Kepala terasa berat, leher kaku, mudah lelah',
-        care: 'Istirahat, kompres hangat, peregangan ringan',
-        warning: 'Ke dokter jika sakit kepala mendadak sangat hebat',
-        urgent: true,
-      },
-      {
-        id: 'd6',
-        name: 'Nyeri Otot Ringan',
-        symptoms: 'Nyeri pada area otot setelah aktivitas',
-        care: 'Kompres dingin atau hangat, peregangan, tidur cukup',
-        warning: 'Ke dokter jika nyeri disertai bengkak berat atau demam tinggi',
-        urgent: false,
-      },
-    ],
-  },
-];
+import { diseaseSections, quickActions } from "../shared/data";
 
 export default function HealMeScreen() {
   const [query, setQuery] = useState('');
   const [warningOnly, setWarningOnly] = useState(false);
   const [selectedDisease, setSelectedDisease] = useState(null);
+  const [favoriteIds, setFavoriteIds] = useState([]);
+
+  const toggleFavorite = (id) => {
+    setFavoriteIds((current) =>
+      current.includes(id) ? current.filter((itemId) => itemId !== id) : [...current, id]
+    );
+  };
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -155,6 +88,7 @@ export default function HealMeScreen() {
             hint="Sesuai gejala"
           />
         </View>
+        <Text style={styles.favoriteSummary}>Favorit tersimpan: {favoriteIds.length}</Text>
 
         <SectionHeader title="Cari Penyakit" subtitle="Ketik nama penyakit atau gejala" />
         <View style={styles.inputCard}>
@@ -204,7 +138,29 @@ export default function HealMeScreen() {
               activeOpacity={0.9}
               onPress={() => setSelectedDisease(item)}
             >
-              <Text style={styles.moodTitle}>{item.name}</Text>
+              <View style={styles.itemHeader}>
+                <Text style={styles.moodTitle}>{item.name}</Text>
+                <TouchableOpacity
+                  style={[
+                    styles.favoriteButton,
+                    favoriteIds.includes(item.id) && styles.favoriteButtonActive,
+                  ]}
+                  activeOpacity={0.9}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    toggleFavorite(item.id);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.favoriteButtonText,
+                      favoriteIds.includes(item.id) && styles.favoriteButtonTextActive,
+                    ]}
+                  >
+                    {favoriteIds.includes(item.id) ? 'Tersimpan' : 'Simpan'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <Text style={styles.moodNote}>Gejala: {item.symptoms}</Text>
               <Text style={styles.moodNote}>Solusi Mandiri: {item.care}</Text>
             </TouchableOpacity>
@@ -347,6 +303,12 @@ const styles = StyleSheet.create({
     fontFamily: fontType.bold,
     fontSize: 13,
   },
+  favoriteSummary: {
+    marginTop: 8,
+    color: colors.primary,
+    fontSize: 12,
+    fontFamily: fontType.medium,
+  },
   sectionTitle: {
     paddingVertical: 8,
     color: colors.primary,
@@ -361,10 +323,37 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
   },
+  itemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   moodTitle: {
     color: colors.text,
     fontSize: 14,
     fontFamily: fontType.bold,
+    flex: 1,
+    marginRight: 8,
+  },
+  favoriteButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: '#F8FBFA',
+  },
+  favoriteButtonActive: {
+    borderColor: colors.primary,
+    backgroundColor: '#E5F4F1',
+  },
+  favoriteButtonText: {
+    color: colors.subtext,
+    fontSize: 11,
+    fontFamily: fontType.medium,
+  },
+  favoriteButtonTextActive: {
+    color: colors.primary,
   },
   moodNote: {
     marginTop: 4,
