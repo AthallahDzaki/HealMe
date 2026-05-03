@@ -1,42 +1,83 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { colors } from './themes';
-import ResponsiveNavbar from './src/components/ResponsiveNavbar';
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, fontType } from './themes';
 import HealthTipsScreen from './src/screens/HealthTipsScreen';
 import HealMeScreen from './src/screens/HealMeScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
-import { navItems } from './src/shared/data';
+
+const Tab = createBottomTabNavigator();
+
+const tabConfig = {
+  HealMe: {
+    label: 'Direktori',
+    icon: {
+      active: 'medkit',
+      inactive: 'medkit-outline',
+    },
+  },
+  Tips: {
+    label: 'Tips',
+    icon: {
+      active: 'bulb',
+      inactive: 'bulb-outline',
+    },
+  },
+  Profile: {
+    label: 'Profil',
+    icon: {
+      active: 'person',
+      inactive: 'person-outline',
+    },
+  },
+};
 
 export default function App() {
-  const [activeScreen, setActiveScreen] = useState('healme');
-
-  const ActiveScreen = useMemo(() => {
-    switch (activeScreen) {
-      case 'tips':
-        return HealthTipsScreen;
-      case 'profile':
-        return ProfileScreen;
-      case 'healme':
-      default:
-        return HealMeScreen;
-    }
-  }, [activeScreen]);
-
   return (
-    <View style={styles.appContainer}>
-      <View style={styles.contentWrap}>
-        <ActiveScreen />
-      </View>
-      <ResponsiveNavbar items={navItems} activeKey={activeScreen} onTabPress={setActiveScreen} />
-    </View>
+    <NavigationContainer>
+      <Tab.Navigator
+        screenOptions={({ route }) => {
+          const config = tabConfig[route.name];
+
+          return {
+            headerShown: false,
+            tabBarHideOnKeyboard: true,
+            tabBarActiveTintColor: colors.primary,
+            tabBarInactiveTintColor: colors.subtext,
+            tabBarStyle: styles.tabBar,
+            tabBarLabelStyle: styles.tabBarLabel,
+            tabBarLabel: config.label,
+            tabBarIcon: ({ focused, color, size }) => (
+              <Ionicons
+                name={focused ? config.icon.active : config.icon.inactive}
+                size={size}
+                color={color}
+              />
+            ),
+          };
+        }}
+      >
+        <Tab.Screen name="HealMe" component={HealMeScreen} />
+        <Tab.Screen name="Tips" component={HealthTipsScreen} />
+        <Tab.Screen name="Profile" component={ProfileScreen} />
+      </Tab.Navigator>
+    </NavigationContainer>
   );
 }
+
 const styles = StyleSheet.create({
-  appContainer: {
-    flex: 1,
-    backgroundColor: colors.bg,
+  tabBar: {
+    height: 72,
+    paddingTop: 6,
+    paddingBottom: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.card,
   },
-  contentWrap: {
-    flex: 1,
+  tabBarLabel: {
+    fontFamily: fontType.medium,
+    fontSize: 12,
   },
 });
