@@ -73,3 +73,96 @@ export const quickActions = [
   { id: 'qa-3', title: 'Diare', emoji: 'R' },
   { id: 'qa-4', title: 'Sakit Kepala', emoji: 'K' },
 ];
+
+export const navItems = [
+  {
+    key: 'healme',
+    label: 'Direktori Penyakit',
+    shortLabel: 'Direktori',
+    badge: '01',
+  },
+  {
+    key: 'tips',
+    label: 'Tips Kesehatan',
+    shortLabel: 'Tips',
+    badge: '02',
+  },
+  {
+    key: 'profile',
+    label: 'Profil Saya',
+    shortLabel: 'Profil',
+    badge: '03',
+  },
+];
+
+export const healthTipsHighlight = {
+  label: 'FOKUS HARI INI',
+  title: 'Konsisten lebih penting dari sempurna',
+  body: 'Pilih satu kebiasaan kecil yang realistis, lalu ulangi setiap hari sampai terasa alami.',
+};
+
+export const healthTips = [
+  {
+    id: 'tip-1',
+    category: 'Hidrasi',
+    title: 'Mulai hari dengan air putih',
+    detail: 'Minum 1-2 gelas air putih setelah bangun tidur untuk menjaga metabolisme.',
+  },
+  {
+    id: 'tip-2',
+    category: 'Nutrisi',
+    title: 'Isi piring dengan warna beragam',
+    detail: 'Tambahkan sayur hijau, protein, dan karbohidrat kompleks agar energi lebih stabil.',
+  },
+  {
+    id: 'tip-3',
+    category: 'Aktivitas',
+    title: 'Gerak ringan tiap 60 menit',
+    detail: 'Lakukan peregangan 2-3 menit untuk mengurangi tegang otot saat banyak duduk.',
+  },
+  {
+    id: 'tip-4',
+    category: 'Tidur',
+    title: 'Matikan layar sebelum tidur',
+    detail: 'Kurangi paparan cahaya biru 30 menit sebelum tidur agar kualitas istirahat membaik.',
+  },
+  {
+    id: 'tip-5',
+    category: 'Mental',
+    title: 'Gunakan teknik napas 4-4-4',
+    detail: 'Tarik napas 4 detik, tahan 4 detik, hembuskan 4 detik selama 5 putaran.',
+  },
+];
+
+export const profileIdentity = {
+  initials: 'AD',
+  name: 'Athallah Dzaki',
+  city: 'Malang, Indonesia',
+  registeredAt: 'Terdaftar sejak Januari 2025',
+};
+
+export const profileTargets = [
+  { id: 'target-water', label: 'Air Harian', value: '6', unit: 'gelas', hint: 'Target 8 gelas' },
+  { id: 'target-sleep', label: 'Tidur', value: '7', unit: 'jam', hint: 'Stabil minggu ini' },
+];
+
+export const profileNotificationOptions = [
+  {
+    id: 'dailyReminder',
+    title: 'Pengingat minum obat',
+    subtitle: 'Pengingat setiap hari pukul 20.00',
+    defaultValue: true,
+  },
+  {
+    id: 'emergencyAlert',
+    title: 'Peringatan gejala darurat',
+    subtitle: 'Munculkan alert untuk gejala risiko tinggi',
+    defaultValue: true,
+  },
+  {
+    id: 'weeklySummary',
+    title: 'Ringkasan mingguan',
+    subtitle: 'Laporan aktivitas setiap hari Minggu',
+    defaultValue: false,
+  },
+];
