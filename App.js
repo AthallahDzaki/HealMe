@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,6 +34,50 @@ const tabConfig = {
   },
 };
 
+function TabBarIcon({ focused, activeIcon, inactiveIcon, color, size }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (focused) {
+      Animated.sequence([
+        Animated.spring(scale, {
+          toValue: 1.18,
+          useNativeDriver: false,
+          friction: 5,
+          tension: 160,
+        }),
+        Animated.spring(scale, {
+          toValue: 1.06,
+          useNativeDriver: false,
+          friction: 6,
+          tension: 150,
+        }),
+      ]).start();
+    } else {
+      Animated.spring(scale, {
+        toValue: 1,
+        useNativeDriver: false,
+        friction: 7,
+        tension: 140,
+      }).start();
+    }
+
+    Animated.spring(translateY, {
+      toValue: focused ? -3 : 0,
+      useNativeDriver: false,
+      friction: 7,
+      tension: 150,
+    }).start();
+  }, [focused, scale, translateY]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
+      <Ionicons name={focused ? activeIcon : inactiveIcon} size={size} color={color} />
+    </Animated.View>
+  );
+}
+
 export default function App() {
   return (
     <NavigationContainer>
@@ -50,8 +94,10 @@ export default function App() {
             tabBarLabelStyle: styles.tabBarLabel,
             tabBarLabel: config.label,
             tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons
-                name={focused ? config.icon.active : config.icon.inactive}
+              <TabBarIcon
+                focused={focused}
+                activeIcon={config.icon.active}
+                inactiveIcon={config.icon.inactive}
                 size={size}
                 color={color}
               />
