@@ -2,18 +2,35 @@ import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, fontType } from '../../themes';
+import { supabase } from '../services/supabaseClient';
 
 export default function LoginScreen({ navigation }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const onLoginPress = () => {
-    // Set To Main Page
-    setMessage('Login Berhasil!');
-    setTimeout(() => {
-      navigation.navigate('Main');
-    }, 1000);
+  const onLoginPress = async () => {
+    const email = identifier.trim();
+    if (!email || !password) {
+      setMessage('Email dan kata sandi wajib diisi.');
+      return;
+    }
+
+    setIsLoading(true);
+    setMessage('');
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      setMessage('Login gagal. Periksa email dan kata sandi.');
+    } else {
+      setMessage('Login berhasil.');
+    }
+
+    setIsLoading(false);
   };
 
   return (
@@ -25,7 +42,7 @@ export default function LoginScreen({ navigation }) {
         <Text style={styles.subtitle}>Silakan isi email atau nama pengguna untuk melanjutkan.</Text>
 
         <View style={styles.formCard}>
-          <Text style={styles.fieldLabel}>Email atau Username</Text>
+          <Text style={styles.fieldLabel}>Email</Text>
           <TextInput
             style={styles.fieldInput}
             placeholder="contoh@email.com"
@@ -47,8 +64,13 @@ export default function LoginScreen({ navigation }) {
             autoCorrect={false}
           />
 
-          <TouchableOpacity style={styles.actionButton} activeOpacity={0.9} onPress={onLoginPress}>
-            <Text style={styles.actionText}>Login</Text>
+          <TouchableOpacity
+            style={[styles.actionButton, isLoading && styles.disabledButton]}
+            activeOpacity={0.9}
+            onPress={onLoginPress}
+            disabled={isLoading}
+          >
+            <Text style={styles.actionText}>{isLoading ? 'Memproses...' : 'Login'}</Text>
           </TouchableOpacity>
 
           {!!message && <Text style={styles.helperText}>{message}</Text>}
@@ -137,6 +159,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
     letterSpacing: 0.3,
+  },
+  disabledButton: {
+    opacity: 0.7,
   },
   helperText: {
     marginTop: 12,
