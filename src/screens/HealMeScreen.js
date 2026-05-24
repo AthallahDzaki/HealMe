@@ -1,11 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
   FlatList,
   Image,
   Modal,
   ScrollView,
-  SectionList,
   StyleSheet,
   Switch,
   Text,
@@ -18,13 +17,50 @@ import MetricCard from '../components/MetricCard';
 import QuickActionButton from '../components/QuickActionButton';
 import SectionHeader from '../components/SectionHeader';
 
-import { diseaseSections, quickActions } from "../shared/data";
+import { quickActions } from '../shared/data';
+
+const API_BASE = 'https://6a0419782afe8349b4b5dce7.mockapi.io/';
+const DISEASES_ENDPOINT = `${API_BASE}/diseases`;
+
+const emptyForm = {
+  name: '',
+  symptoms: '',
+  care: '',
+  warning: '',
+  imageUrl: '',
+  urgent: false,
+};
 
 export default function HealMeScreen() {
   const [query, setQuery] = useState('');
   const [warningOnly, setWarningOnly] = useState(false);
   const [selectedDisease, setSelectedDisease] = useState(null);
   const [favoriteIds, setFavoriteIds] = useState([]);
+  const [diseases, setDiseases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [formMessage, setFormMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+
+  const fetchDiseases = async () => {
+    setLoading(true);
+    setErrorMessage('');
+    try {
+      const response = await fetch(DISEASES_ENDPOINT);
+      const data = await response.json();
+      setDiseases(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setErrorMessage('Gagal memuat data penyakit.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDiseases();
+  }, []);
 
   const toggleFavorite = (id) => {
     setFavoriteIds((current) =>
@@ -34,23 +70,99 @@ export default function HealMeScreen() {
 
   const normalizedQuery = query.trim().toLowerCase();
 
-  const filteredSections = useMemo(() => {
-    return diseaseSections
-      .map((section) => {
-        const filteredData = section.data.filter((item) => {
-          const matchQuery =
-            item.name.toLowerCase().includes(normalizedQuery) ||
-            item.symptoms.toLowerCase().includes(normalizedQuery);
-          const matchWarning = warningOnly ? item.urgent : true;
-          return matchQuery && matchWarning;
-        });
-        return { ...section, data: filteredData };
-      })
-      .filter((section) => section.data.length > 0);
-  }, [normalizedQuery, warningOnly]);
+  const filteredDiseases = useMemo(() => {
+    return diseases.filter((item) => {
+      const name = item?.name?.toLowerCase() || '';
+      const symptoms = item?.symptoms?.toLowerCase() || '';
+      const matchQuery = name.includes(normalizedQuery) || symptoms.includes(normalizedQuery);
+      const isUrgent = item?.urgent === true || item?.urgent === 'true';
+      const matchWarning = warningOnly ? isUrgent : true;
+      return matchQuery && matchWarning;
+    });
+  }, [diseases, normalizedQuery, warningOnly]);
 
-  const totalDiseases = diseaseSections.reduce((sum, section) => sum + section.data.length, 0);
-  const resultCount = filteredSections.reduce((sum, section) => sum + section.data.length, 0);
+  const totalDiseases = diseases.length;
+  const resultCount = filteredDiseases.length;
+
+  const resetForm = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+  };
+
+  const handleSubmit = async () => {
+    if (!form.name.trim()) {
+      setFormMessage('Nama penyakit wajib diisi.');
+      return;
+    }
+
+    setIsSaving(true);
+    setFormMessage('');
+    try {
+      const payload = {
+        name: form.name.trim(),
+        symptoms: form.symptoms.trim(),
+        care: form.care.trim(),
+        warning: form.warning.trim(),
+        imageUrl: form.imageUrl.trim(),
+        urgent: !!form.urgent,
+      };
+
+      if (editingId) {
+        const response = await fetch(`${DISEASES_ENDPOINT}/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const updated = await response.json();
+        setDiseases((current) => current.map((item) => (item.id === editingId ? updated : item)));
+        setFormMessage('Perubahan tersimpan.');
+      } else {
+        const response = await fetch(DISEASES_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const created = await response.json();
+        setDiseases((current) => [created, ...current]);
+        setFormMessage('Data berhasil ditambahkan.');
+      }
+
+      resetForm();
+    } catch (error) {
+      setFormMessage('Gagal menyimpan data.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleEdit = (item) => {
+    setEditingId(item.id);
+    setForm({
+      name: item?.name || '',
+      symptoms: item?.symptoms || '',
+      care: item?.care || '',
+      warning: item?.warning || '',
+      imageUrl: item?.imageUrl || '',
+      urgent: item?.urgent === true || item?.urgent === 'true',
+    });
+    setFormMessage('');
+  };
+
+  const handleDelete = async (id) => {
+    setIsSaving(true);
+    setFormMessage('');
+    try {
+      await fetch(`${DISEASES_ENDPOINT}/${id}`, { method: 'DELETE' });
+      setDiseases((current) => current.filter((item) => item.id !== id));
+      if (selectedDisease?.id === id) {
+        setSelectedDisease(null);
+      }
+    } catch (error) {
+      setFormMessage('Gagal menghapus data.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -111,6 +223,85 @@ export default function HealMeScreen() {
           <Text style={styles.scoreText}>Ditemukan {resultCount} entri dari pencarian Anda</Text>
         </View>
 
+        <SectionHeader title="Kelola Data" subtitle="CRUD data penyakit (tanpa auth)" />
+        <View style={styles.formCard}>
+          <Text style={styles.fieldLabel}>Nama Penyakit</Text>
+          <TextInput
+            style={styles.fieldInput}
+            placeholder="Contoh: Flu"
+            value={form.name}
+            onChangeText={(value) => setForm((current) => ({ ...current, name: value }))}
+          />
+
+          <Text style={styles.fieldLabel}>Gejala</Text>
+          <TextInput
+            style={styles.fieldInput}
+            placeholder="Gejala umum"
+            value={form.symptoms}
+            onChangeText={(value) => setForm((current) => ({ ...current, symptoms: value }))}
+          />
+
+          <Text style={styles.fieldLabel}>Solusi Mandiri</Text>
+          <TextInput
+            style={styles.fieldInput}
+            placeholder="Perawatan mandiri"
+            value={form.care}
+            onChangeText={(value) => setForm((current) => ({ ...current, care: value }))}
+          />
+
+          <Text style={styles.fieldLabel}>Peringatan</Text>
+          <TextInput
+            style={styles.fieldInput}
+            placeholder="Kondisi yang perlu diwaspadai"
+            value={form.warning}
+            onChangeText={(value) => setForm((current) => ({ ...current, warning: value }))}
+          />
+
+          <Text style={styles.fieldLabel}>Image URL</Text>
+          <TextInput
+            style={styles.fieldInput}
+            placeholder="https://..."
+            value={form.imageUrl}
+            onChangeText={(value) => setForm((current) => ({ ...current, imageUrl: value }))}
+            autoCapitalize="none"
+          />
+
+          <View style={styles.switchRow}>
+            <Text style={styles.switchLabel}>Butuh kewaspadaan</Text>
+            <Switch
+              value={!!form.urgent}
+              onValueChange={(value) => setForm((current) => ({ ...current, urgent: value }))}
+              trackColor={{ false: '#CCD3D1', true: '#98D8D1' }}
+              thumbColor={form.urgent ? colors.primary : '#F4F3F4'}
+            />
+          </View>
+
+          <View style={styles.formActions}>
+            <TouchableOpacity
+              style={[styles.primaryButton, isSaving && styles.disabledButton]}
+              activeOpacity={0.9}
+              onPress={handleSubmit}
+              disabled={isSaving}
+            >
+              <Text style={styles.primaryButtonText}>
+                {editingId ? 'Update Data' : 'Tambah Data'}
+              </Text>
+            </TouchableOpacity>
+            {editingId && (
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => {
+                  resetForm();
+                  setFormMessage('');
+                }}
+              >
+                <Text style={styles.secondaryButtonText}>Batal</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {!!formMessage && <Text style={styles.helperText}>{formMessage}</Text>}
+        </View>
+
         <SectionHeader title="Kategori Cepat" subtitle="Akses gejala populer" />
         <FlatList
           data={quickActions}
@@ -127,17 +318,19 @@ export default function HealMeScreen() {
         />
 
         <SectionHeader title="Daftar Penyakit" subtitle="Lengkap dengan solusi perawatan mandiri" />
-        <SectionList
-          sections={filteredSections}
+        {loading && <Text style={styles.helperText}>Memuat data...</Text>}
+        {!!errorMessage && <Text style={styles.helperText}>{errorMessage}</Text>}
+        <FlatList
+          data={filteredDiseases}
           keyExtractor={(item) => item.id}
           scrollEnabled={false}
-          renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.moodItem}
               activeOpacity={0.9}
               onPress={() => setSelectedDisease(item)}
             >
+              {!!item.imageUrl && <Image style={styles.itemImage} source={{ uri: item.imageUrl }} />}
               <View style={styles.itemHeader}>
                 <Text style={styles.moodTitle}>{item.name}</Text>
                 <TouchableOpacity
@@ -163,6 +356,18 @@ export default function HealMeScreen() {
               </View>
               <Text style={styles.moodNote}>Gejala: {item.symptoms}</Text>
               <Text style={styles.moodNote}>Solusi Mandiri: {item.care}</Text>
+              <View style={styles.itemActions}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => handleEdit(item)}>
+                  <Text style={styles.secondaryButtonText}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.deleteButton, isSaving && styles.disabledButton]}
+                  onPress={() => handleDelete(item.id)}
+                  disabled={isSaving}
+                >
+                  <Text style={styles.deleteButtonText}>Hapus</Text>
+                </TouchableOpacity>
+              </View>
             </TouchableOpacity>
           )}
           ListEmptyComponent={
@@ -187,6 +392,9 @@ export default function HealMeScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{selectedDisease?.name}</Text>
+            {!!selectedDisease?.imageUrl && (
+              <Image style={styles.modalImage} source={{ uri: selectedDisease.imageUrl }} />
+            )}
             <Text style={styles.modalBody}>Gejala Umum: {selectedDisease?.symptoms}</Text>
             <Text style={styles.modalBody}>Solusi Mandiri: {selectedDisease?.care}</Text>
             <Text style={styles.modalBody}>Waspada: {selectedDisease?.warning}</Text>
@@ -267,6 +475,36 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 14,
   },
+  formCard: {
+    marginTop: 6,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+  },
+  fieldLabel: {
+    marginTop: 12,
+    marginBottom: 6,
+    color: colors.text,
+    fontSize: 13,
+    fontFamily: fontType.medium,
+  },
+  fieldInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    fontSize: 14,
+    fontFamily: fontType.regular,
+    backgroundColor: '#FFFFFF',
+  },
+  formActions: {
+    marginTop: 14,
+    gap: 10,
+  },
   inputLabel: {
     color: colors.subtext,
     fontSize: 12,
@@ -309,18 +547,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: fontType.medium,
   },
-  sectionTitle: {
-    paddingVertical: 8,
-    color: colors.primary,
-    fontSize: 14,
-    fontFamily: fontType.bold,
-  },
   moodItem: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
     padding: 12,
+    marginBottom: 10,
+  },
+  itemImage: {
+    width: '100%',
+    height: 140,
+    borderRadius: 12,
     marginBottom: 10,
   },
   itemHeader: {
@@ -362,6 +600,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontFamily: fontType.regular,
   },
+  itemActions: {
+    marginTop: 10,
+    flexDirection: 'row',
+    gap: 10,
+  },
   emptyCard: {
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -389,10 +632,48 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 14,
   },
+  disabledButton: {
+    opacity: 0.7,
+  },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontFamily: fontType.bold,
+  },
+  secondaryButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  secondaryButtonText: {
+    color: colors.text,
+    fontSize: 13,
+    fontFamily: fontType.medium,
+  },
+  deleteButton: {
+    borderWidth: 1,
+    borderColor: '#F1B1B1',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    backgroundColor: '#FCECEC',
+  },
+  deleteButtonText: {
+    color: '#CC4C4C',
+    fontSize: 13,
+    fontFamily: fontType.medium,
+  },
+  helperText: {
+    marginTop: 10,
+    color: colors.subtext,
+    fontSize: 12,
+    fontFamily: fontType.regular,
   },
   modalBackdrop: {
     flex: 1,
@@ -410,6 +691,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: fontType.bold,
     marginBottom: 8,
+  },
+  modalImage: {
+    width: '100%',
+    height: 160,
+    borderRadius: 12,
+    marginBottom: 10,
   },
   modalBody: {
     color: colors.subtext,
